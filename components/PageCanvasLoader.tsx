@@ -1,7 +1,5 @@
 "use client";
 
-import dynamic from "next/dynamic";
-
-const PageCanvas = dynamic(() => import("./PageCanvas"), { ssr: false });
+import PageCanvas from "./PageCanvas";
 
 export default PageCanvas;

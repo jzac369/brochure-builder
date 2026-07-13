@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Image as KonvaImage } from "react-konva";
+import Konva from "konva";
 
 export default function ImageNode({
   src,
@@ -10,6 +11,8 @@ export default function ImageNode({
   width,
   height,
   rotation,
+  opacity,
+  grayscale,
   draggable,
   onClick,
   onDragEnd,
@@ -22,6 +25,8 @@ export default function ImageNode({
   width: number;
   height: number;
   rotation: number;
+  opacity: number;
+  grayscale: boolean;
   draggable: boolean;
   onClick: () => void;
   onDragEnd: (x: number, y: number) => void;
@@ -29,6 +34,7 @@ export default function ImageNode({
   nodeRef: (node: unknown) => void;
 }) {
   const [img, setImg] = useState<HTMLImageElement | null>(null);
+  const imgNodeRef = useRef<Konva.Image>(null);
 
   useEffect(() => {
     const image = new window.Image();
@@ -36,18 +42,28 @@ export default function ImageNode({
     image.onload = () => setImg(image);
   }, [src]);
 
+  useEffect(() => {
+    imgNodeRef.current?.cache();
+    imgNodeRef.current?.getLayer()?.batchDraw();
+  }, [img, grayscale]);
+
   if (!img) return null;
 
   return (
     <KonvaImage
-      ref={nodeRef as never}
+      ref={(node) => {
+        imgNodeRef.current = node;
+        nodeRef(node);
+      }}
       image={img}
       x={x}
       y={y}
       width={width}
       height={height}
       rotation={rotation}
+      opacity={opacity}
       draggable={draggable}
+      filters={grayscale ? [Konva.Filters.Grayscale] : []}
       onClick={onClick}
       onTap={onClick}
       onDragEnd={(e) => onDragEnd(e.target.x(), e.target.y())}

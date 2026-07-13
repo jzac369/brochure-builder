@@ -1,35 +1,108 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, useState } from "react";
+import {
+  Type,
+  ImageIcon,
+  Square,
+  MessageCircle,
+  Undo2,
+  Redo2,
+  FileDown,
+  FileCode,
+  ImageDown,
+  Printer,
+  Save,
+  FolderOpen,
+  FilePlus,
+  Coffee,
+  Heading1,
+  Pilcrow,
+  Quote,
+  Hash,
+  Star,
+  Heart,
+  ArrowRight,
+  Check,
+  Sparkles,
+} from "lucide-react";
 import { useEditor } from "@/lib/store";
 import { useI18n } from "@/lib/i18n";
 import { newId } from "@/lib/id";
 import { CanvasElement } from "@/lib/types";
-import { exportProjectToJson } from "@/lib/export";
+import { exportProjectToJson, importHtmlFile } from "@/lib/export";
 
-export default function Toolbar({ onExportPdf, onExportHtml }: { onExportPdf: () => void; onExportHtml: () => void }) {
-  const { addElement, undo, redo, canUndo, canRedo, project, loadProject, lastSavedAt } = useEditor();
+function ToolButton({
+  icon,
+  label,
+  onClick,
+  disabled,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      title={label}
+      onClick={onClick}
+      disabled={disabled}
+      className="toolbtn"
+    >
+      {icon}
+    </button>
+  );
+}
+
+export default function Toolbar({
+  onExportPdf,
+  onExportHtml,
+  onExportPng,
+  onPrint,
+}: {
+  onExportPdf: () => void;
+  onExportHtml: () => void;
+  onExportPng: () => void;
+  onPrint: () => void;
+}) {
+  const { addElement, undo, redo, canUndo, canRedo, project, loadProject, setProjectName } = useEditor();
   const { t, lang, setLang } = useI18n();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const projectInputRef = useRef<HTMLInputElement>(null);
+  const htmlInputRef = useRef<HTMLInputElement>(null);
+  const [presetsOpen, setPresetsOpen] = useState(false);
+  const [iconsOpen, setIconsOpen] = useState(false);
 
-  const addText = () =>
+  const addText = (
+    text = "Nový text",
+    fontSize = 22,
+    opts: Partial<CanvasElement> = {}
+  ) =>
     addElement({
       id: newId(),
       type: "text",
       x: 80,
       y: 80,
-      width: 300,
-      height: 40,
+      width: 320,
+      height: fontSize * 1.6,
       rotation: 0,
-      text: "Nový text",
-      fontSize: 22,
+      opacity: 1,
+      locked: false,
+      text,
+      fontSize,
       fontFamily: "Georgia, serif",
       color: "#1f2937",
       align: "left",
+      verticalAlign: "top",
       bold: false,
       italic: false,
-    });
+      underline: false,
+      uppercase: false,
+      letterSpacing: 0,
+      lineHeight: 1.3,
+      ...opts,
+    } as CanvasElement);
 
   const addShape = () =>
     addElement({
@@ -40,8 +113,26 @@ export default function Toolbar({ onExportPdf, onExportHtml }: { onExportPdf: ()
       width: 160,
       height: 160,
       rotation: 0,
+      opacity: 1,
+      locked: false,
       shape: "rect",
       fill: "#93c5fd",
+      stroke: "transparent",
+    });
+
+  const addIconShape = (shape: "star" | "heart" | "arrow" | "check") =>
+    addElement({
+      id: newId(),
+      type: "shape",
+      x: 100,
+      y: 100,
+      width: 100,
+      height: 100,
+      rotation: 0,
+      opacity: 1,
+      locked: false,
+      shape,
+      fill: "#f59e0b",
       stroke: "transparent",
     });
 
@@ -54,10 +145,13 @@ export default function Toolbar({ onExportPdf, onExportHtml }: { onExportPdf: ()
       width: 220,
       height: 120,
       rotation: 0,
+      opacity: 1,
+      locked: false,
       text: "Text v bubline",
       fill: "#fef3c7",
       stroke: "#92400e",
       fontSize: 16,
+      fontFamily: "Arial, sans-serif",
       color: "#92400e",
     });
 
@@ -74,6 +168,9 @@ export default function Toolbar({ onExportPdf, onExportHtml }: { onExportPdf: ()
         width: 240,
         height: 180,
         rotation: 0,
+        opacity: 1,
+        locked: false,
+        grayscale: false,
         src: reader.result as string,
       } as CanvasElement);
     };
@@ -96,28 +193,97 @@ export default function Toolbar({ onExportPdf, onExportHtml }: { onExportPdf: ()
     e.target.value = "";
   };
 
+  const handleOpenHtml = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    const { project: imported, imagesOnly } = await importHtmlFile(file);
+    if (!imported) {
+      alert("V tomto HTML súbore sa nenašiel žiadny obsah na import.");
+      return;
+    }
+    loadProject(imported);
+    if (imagesOnly) {
+      alert(
+        "Súbor bol importovaný ako obrázky na pozadí jednotlivých stránok (pôvodné textové polia nie sú samostatne editovateľné). Nové prvky môžeš pridávať navrch."
+      );
+    }
+  };
+
   return (
-    <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-white px-4 py-2">
-      <button className="btn" onClick={addText}>{t("editor.addText")}</button>
-      <button className="btn" onClick={() => fileInputRef.current?.click()}>{t("editor.addImage")}</button>
+    <div className="flex flex-wrap items-center gap-1 border-b border-slate-200 bg-white px-3 py-2">
+      <input
+        value={project.name}
+        onChange={(e) => setProjectName(e.target.value)}
+        className="mr-2 w-40 rounded-md border border-transparent bg-slate-50 px-2 py-1 text-sm font-medium text-slate-700 hover:border-slate-200 focus:border-indigo-300 focus:outline-none"
+      />
+      <div className="toolbar-sep" />
+
+      <ToolButton icon={<Type size={18} />} label={t("editor.addText")} onClick={() => addText()} />
+      <ToolButton icon={<ImageIcon size={18} />} label={t("editor.addImage")} onClick={() => fileInputRef.current?.click()} />
       <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleImage} />
-      <button className="btn" onClick={addShape}>{t("editor.addShape")}</button>
-      <button className="btn" onClick={addBubble}>{t("editor.addBubble")}</button>
-      <div className="mx-2 h-6 w-px bg-slate-200" />
-      <button className="btn" disabled={!canUndo} onClick={undo}>{t("editor.undo")}</button>
-      <button className="btn" disabled={!canRedo} onClick={redo}>{t("editor.redo")}</button>
-      <div className="mx-2 h-6 w-px bg-slate-200" />
-      <button className="btn" onClick={onExportPdf}>{t("editor.exportPdf")}</button>
-      <button className="btn" onClick={onExportHtml}>{t("editor.exportHtml")}</button>
-      <button className="btn" onClick={() => exportProjectToJson(project)}>{t("editor.save")}</button>
-      <button className="btn" onClick={() => projectInputRef.current?.click()}>{t("editor.load")}</button>
+      <ToolButton icon={<Square size={18} />} label={t("editor.addShape")} onClick={addShape} />
+      <ToolButton icon={<MessageCircle size={18} />} label={t("editor.addBubble")} onClick={addBubble} />
+
+      <div className="relative">
+        <ToolButton icon={<Hash size={18} />} label={t("editor.presets")} onClick={() => setPresetsOpen((v) => !v)} />
+        {presetsOpen && (
+          <div className="absolute left-0 top-10 z-10 flex w-48 flex-col rounded-lg border border-slate-200 bg-white p-1 shadow-lg">
+            <button className="preset-item" onClick={() => { addText("Nadpis", 36, { bold: true }); setPresetsOpen(false); }}>
+              <Heading1 size={16} /> {t("editor.presetHeading")}
+            </button>
+            <button className="preset-item" onClick={() => { addText("Krátky odsek textu, ktorý môžeš upraviť podľa potreby.", 16); setPresetsOpen(false); }}>
+              <Pilcrow size={16} /> {t("editor.presetParagraph")}
+            </button>
+            <button className="preset-item" onClick={() => { addText("„Krásny citát alebo motto.“", 20, { italic: true, align: "center" }); setPresetsOpen(false); }}>
+              <Quote size={16} /> {t("editor.presetQuote")}
+            </button>
+          </div>
+        )}
+      </div>
+
+      <div className="relative">
+        <ToolButton icon={<Sparkles size={18} />} label={t("editor.icons")} onClick={() => setIconsOpen((v) => !v)} />
+        {iconsOpen && (
+          <div className="absolute left-0 top-10 z-10 grid w-40 grid-cols-4 gap-1 rounded-lg border border-slate-200 bg-white p-2 shadow-lg">
+            <button className="icon-btn" onClick={() => { addIconShape("star"); setIconsOpen(false); }}>
+              <Star size={18} />
+            </button>
+            <button className="icon-btn" onClick={() => { addIconShape("heart"); setIconsOpen(false); }}>
+              <Heart size={18} />
+            </button>
+            <button className="icon-btn" onClick={() => { addIconShape("arrow"); setIconsOpen(false); }}>
+              <ArrowRight size={18} />
+            </button>
+            <button className="icon-btn" onClick={() => { addIconShape("check"); setIconsOpen(false); }}>
+              <Check size={18} />
+            </button>
+          </div>
+        )}
+      </div>
+
+      <div className="toolbar-sep" />
+      <ToolButton icon={<Undo2 size={18} />} label={t("editor.undo")} onClick={undo} disabled={!canUndo} />
+      <ToolButton icon={<Redo2 size={18} />} label={t("editor.redo")} onClick={redo} disabled={!canRedo} />
+
+      <div className="toolbar-sep" />
+      <ToolButton icon={<FolderOpen size={18} />} label={t("editor.openHtml")} onClick={() => htmlInputRef.current?.click()} />
+      <input ref={htmlInputRef} type="file" accept=".html,.htm" className="hidden" onChange={handleOpenHtml} />
+      <ToolButton icon={<Save size={18} />} label={t("editor.save")} onClick={() => exportProjectToJson(project)} />
+      <ToolButton icon={<FilePlus size={18} />} label={t("editor.load")} onClick={() => projectInputRef.current?.click()} />
       <input ref={projectInputRef} type="file" accept="application/json" className="hidden" onChange={handleLoadProject} />
-      <span className="ml-2 text-xs text-slate-400">{lastSavedAt ? t("editor.autosaved") : ""}</span>
-      <div className="ml-auto flex items-center gap-3">
+
+      <div className="toolbar-sep" />
+      <ToolButton icon={<FileDown size={18} />} label={t("editor.exportPdf")} onClick={onExportPdf} />
+      <ToolButton icon={<FileCode size={18} />} label={t("editor.exportHtml")} onClick={onExportHtml} />
+      <ToolButton icon={<ImageDown size={18} />} label={t("editor.exportPng")} onClick={onExportPng} />
+      <ToolButton icon={<Printer size={18} />} label={t("editor.print")} onClick={onPrint} />
+
+      <div className="ml-auto flex items-center gap-2">
         <select
           value={lang}
           onChange={(e) => setLang(e.target.value as "sk" | "en")}
-          className="rounded border border-slate-300 px-2 py-1 text-sm"
+          className="rounded-md border border-slate-200 px-2 py-1 text-sm"
         >
           <option value="sk">SK</option>
           <option value="en">EN</option>
@@ -126,9 +292,9 @@ export default function Toolbar({ onExportPdf, onExportHtml }: { onExportPdf: ()
           href="https://www.buymeacoffee.com/"
           target="_blank"
           rel="noopener noreferrer"
-          className="rounded bg-amber-400 px-3 py-1.5 text-sm font-medium text-amber-950 hover:bg-amber-300"
+          className="flex items-center gap-1.5 rounded-md bg-amber-400 px-3 py-1.5 text-sm font-medium text-amber-950 hover:bg-amber-300"
         >
-          ☕ {t("coffee")}
+          <Coffee size={16} /> {t("coffee")}
         </a>
       </div>
     </div>

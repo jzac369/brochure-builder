@@ -8,22 +8,27 @@ function textEl(x: number, y: number, width: number, text: string, fontSize: num
   return {
     id: newId(),
     type: "text" as const,
-    x, y, width, height: fontSize * 1.4, rotation: 0,
+    x, y, width, height: fontSize * 1.4, rotation: 0, opacity: 1, locked: false,
     text, fontSize, fontFamily: opts.fontFamily ?? "Georgia, serif",
-    color, align: opts.align ?? "left", bold: opts.bold ?? false, italic: false,
+    color, align: opts.align ?? "left", verticalAlign: "top" as const,
+    bold: opts.bold ?? false, italic: false, underline: false, uppercase: false,
+    letterSpacing: 0, lineHeight: 1.3,
   };
 }
 
-function shapeEl(x: number, y: number, width: number, height: number, shape: "rect" | "circle" | "triangle" | "line", fill: string, stroke = "transparent") {
-  return { id: newId(), type: "shape" as const, x, y, width, height, rotation: 0, shape, fill, stroke };
+function shapeEl(x: number, y: number, width: number, height: number, shape: "rect" | "circle" | "triangle" | "line" | "star" | "heart" | "arrow" | "check", fill: string, stroke = "transparent") {
+  return { id: newId(), type: "shape" as const, x, y, width, height, rotation: 0, opacity: 1, locked: false, shape, fill, stroke };
 }
 
 function bubbleEl(x: number, y: number, width: number, height: number, text: string, fill: string, color = "#1f2937") {
-  return { id: newId(), type: "bubble" as const, x, y, width, height, rotation: 0, text, fill, stroke: "#1f2937", fontSize: 18, color };
+  return {
+    id: newId(), type: "bubble" as const, x, y, width, height, rotation: 0, opacity: 1, locked: false,
+    text, fill, stroke: "#1f2937", fontSize: 18, fontFamily: "Arial, sans-serif", color,
+  };
 }
 
 function page(background: string, elements: Page["elements"]): Page {
-  return { id: newId(), background, elements };
+  return { id: newId(), background, backgroundImage: null, elements };
 }
 
 export interface TemplateMeta {
