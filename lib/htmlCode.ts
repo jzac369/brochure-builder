@@ -1,8 +1,8 @@
 import { CanvasElement, Project, ShapeKind } from "./types";
 import { newId } from "./id";
 
-function esc(s: string) {
-  return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] as string));
+function esc(s: string | undefined | null) {
+  return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] as string));
 }
 
 function elStyle(el: CanvasElement): string {
