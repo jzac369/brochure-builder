@@ -1,6 +1,8 @@
 import jsPDF from "jspdf";
 import html2canvas from "html2canvas";
 import { Project } from "./types";
+import { parseEditableHtml } from "./htmlCode";
+import { importGenericHtml } from "./htmlImport";
 
 const DATA_MARKER_ID = "__brochure_builder_data__";
 
@@ -94,7 +96,9 @@ export function exportProjectToJson(project: Project) {
   URL.revokeObjectURL(url);
 }
 
-export async function importHtmlFile(file: File): Promise<{ project: Project | null; imagesOnly: boolean }> {
+export type HtmlImportMode = "exact" | "code" | "generic" | "images";
+
+export async function importHtmlFile(file: File): Promise<{ project: Project | null; mode: HtmlImportMode }> {
   const text = await file.text();
   const doc = new DOMParser().parseFromString(text, "text/html");
 
@@ -102,17 +106,23 @@ export async function importHtmlFile(file: File): Promise<{ project: Project | n
   if (dataScript?.textContent) {
     try {
       const project = JSON.parse(dataScript.textContent) as Project;
-      return { project, imagesOnly: false };
+      return { project, mode: "exact" };
     } catch {
-      // fall through to image-based import
+      // fall through
     }
   }
+
+  const codeProject = parseEditableHtml(text);
+  if (codeProject) return { project: codeProject, mode: "code" };
+
+  const genericProject = importGenericHtml(doc, file.name.replace(/\.html?$/i, ""));
+  if (genericProject) return { project: genericProject, mode: "generic" };
 
   const imgs = Array.from(doc.querySelectorAll("img"))
     .map((img) => img.getAttribute("src"))
     .filter((src): src is string => !!src);
 
-  if (imgs.length === 0) return { project: null, imagesOnly: false };
+  if (imgs.length === 0) return { project: null, mode: "images" };
 
   const project: Project = {
     id: crypto.randomUUID(),
@@ -126,7 +136,7 @@ export async function importHtmlFile(file: File): Promise<{ project: Project | n
       elements: [],
     })),
   };
-  return { project, imagesOnly: true };
+  return { project, mode: "images" };
 }
 
 function escapeHtml(s: string) {

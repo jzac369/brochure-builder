@@ -25,6 +25,7 @@ import {
   ArrowRight,
   Check,
   Sparkles,
+  Code2,
 } from "lucide-react";
 import { useEditor } from "@/lib/store";
 import { useI18n } from "@/lib/i18n";
@@ -60,11 +61,15 @@ export default function Toolbar({
   onExportHtml,
   onExportPng,
   onPrint,
+  onToggleCode,
+  codeViewActive,
 }: {
   onExportPdf: () => void;
   onExportHtml: () => void;
   onExportPng: () => void;
   onPrint: () => void;
+  onToggleCode: () => void;
+  codeViewActive: boolean;
 }) {
   const { addElement, undo, redo, canUndo, canRedo, project, loadProject, setProjectName } = useEditor();
   const { t, lang, setLang } = useI18n();
@@ -197,15 +202,19 @@ export default function Toolbar({
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
-    const { project: imported, imagesOnly } = await importHtmlFile(file);
+    const { project: imported, mode } = await importHtmlFile(file);
     if (!imported) {
       alert("V tomto HTML súbore sa nenašiel žiadny obsah na import.");
       return;
     }
     loadProject(imported);
-    if (imagesOnly) {
+    if (mode === "generic") {
       alert(
-        "Súbor bol importovaný ako obrázky na pozadí jednotlivých stránok (pôvodné textové polia nie sú samostatne editovateľné). Nové prvky môžeš pridávať navrch."
+        "Súbor bol automaticky rozobraný na nadpisy, odseky a obrázky. Rozloženie a štýly nemusia byť úplne identické s originálom, ale všetko je plne editovateľné."
+      );
+    } else if (mode === "images") {
+      alert(
+        "Súbor sa nepodarilo rozobrať na text, importoval sa ako obrázky na pozadí jednotlivých stránok. Nové prvky môžeš pridávať navrch."
       );
     }
   };
@@ -278,6 +287,11 @@ export default function Toolbar({
       <ToolButton icon={<FileCode size={18} />} label={t("editor.exportHtml")} onClick={onExportHtml} />
       <ToolButton icon={<ImageDown size={18} />} label={t("editor.exportPng")} onClick={onExportPng} />
       <ToolButton icon={<Printer size={18} />} label={t("editor.print")} onClick={onPrint} />
+
+      <div className="toolbar-sep" />
+      <button title={t("editor.codeView")} onClick={onToggleCode} className={`toolbtn ${codeViewActive ? "active" : ""}`}>
+        <Code2 size={18} />
+      </button>
 
       <div className="ml-auto flex items-center gap-2">
         <select
